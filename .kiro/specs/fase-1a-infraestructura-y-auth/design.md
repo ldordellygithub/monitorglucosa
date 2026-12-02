@@ -323,7 +323,7 @@ pero ningún grupo tiene salida hacia él: la regla llega con la spec que use S3
 | Cierre de sesión | `https://<distribución>.cloudfront.net/` | — |
 | Access token | 60 min | 60 min |
 | Refresh token | **1 día** | **30 días**, rotación con `retry_grace_period_seconds = 10` |
-| Otros | `prevent_user_existence_errors`, revocación de tokens activada, `explicit_auth_flows = ["ALLOW_REFRESH_TOKEN_AUTH"]` | Igual |
+| Otros | `prevent_user_existence_errors`, revocación de tokens activada, `explicit_auth_flows = ["ALLOW_REFRESH_TOKEN_AUTH"]` | Igual, con `explicit_auth_flows = []` (Cognito prohíbe `ALLOW_REFRESH_TOKEN_AUTH` con rotación activa; renueva vía `GetTokensFromRefreshToken` u OAuth `/oauth2/token`) |
 
 Usuario propietario (`aws_cognito_user`): correo leído de Parameter Store, `desired_delivery_mediums = ["EMAIL"]` (el
 valor por defecto es SMS), sin contraseña en Terraform: Cognito envía la temporal y exige el TOTP en el primer inicio

@@ -127,7 +127,9 @@ resource "aws_cognito_user_pool_client" "collector" {
 
   prevent_user_existence_errors = "ENABLED"
   enable_token_revocation       = true
-  explicit_auth_flows           = ["ALLOW_REFRESH_TOKEN_AUTH"]
+  # Cognito prohíbe ALLOW_REFRESH_TOKEN_AUTH con refresh_token_rotation = ENABLED;
+  # el colector renueva tokens vía GetTokensFromRefreshToken o /oauth2/token (ADR 0003).
+  explicit_auth_flows = []
 }
 
 # Usuario propietario dado de alta solo por vía administrativa (Requisito 4.2, D11):

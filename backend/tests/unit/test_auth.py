@@ -234,6 +234,32 @@ def test_local_autenticador_acepta_aud_como_lista(
 
 
 @pytest.mark.req("fase-1a:3.3")
+def test_local_autenticador_rechaza_aud_con_elementos_no_cadena(
+    rsa_keys: tuple[rsa.RSAPrivateKey, Any],
+) -> None:
+    priv, pub = rsa_keys
+    auth = LocalJwksAuthenticator(
+        issuer="http://jwt-issuer:9000",
+        jwks_url="http://jwt-issuer:9000/.well-known/jwks.json",
+        client_ids=["web", "collector"],
+        jwk_client=DummyJWKClient(pub),  # type: ignore[arg-type]
+    )
+    now = int(time.time())
+    for bad_aud in ([{"nested": "obj"}, "web"], [["web"]], [123, "web"]):
+        payload = {
+            "sub": "user-bad-aud",
+            "iss": "http://jwt-issuer:9000",
+            "aud": bad_aud,
+            "token_use": "access",
+            "iat": now,
+            "exp": now + 3600,
+        }
+        token = jwt.encode(payload, priv, algorithm="RS256", headers={"kid": "k1"})
+        with pytest.raises(UnauthenticatedError):
+            auth.authenticate({"Authorization": f"Bearer {token}"})
+
+
+@pytest.mark.req("fase-1a:3.3")
 def test_local_autenticador_rechaza_cabecera_ausente_o_no_bearer(
     rsa_keys: tuple[rsa.RSAPrivateKey, Any],
 ) -> None:

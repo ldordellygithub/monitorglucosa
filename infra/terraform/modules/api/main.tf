@@ -125,6 +125,7 @@ resource "aws_apigatewayv2_api" "main" {
     allow_origins     = ["https://${var.site_domain}"]
     allow_methods     = ["GET"]
     allow_headers     = ["authorization", "content-type"]
+    expose_headers    = ["retry-after", "x-request-id"]
     allow_credentials = false
     max_age           = 3600
   }
@@ -157,18 +158,26 @@ resource "aws_apigatewayv2_integration" "api" {
 }
 
 # Rutas protegidas por el autorizador JWT de Cognito y ámbito openid (Requisitos 4.5, 6.2; D9).
-# Se declara método explícito GET (en lugar de ANY) para alinear con D13 (allow_methods = ["GET"])
-# y evitar que HTTP API v2 intercepte las peticiones preflight CORS OPTIONS con el autorizador JWT
-# devolviendo 401; cada spec posterior añade sus métodos explícitos aquí y en cors_configuration.
+# ANY /api/v1/{proxy+} enruta métodos no soportados a FastAPI (405 METHOD_NOT_ALLOWED con ErrorBody);
+# la ruta OPTIONS explícita sin autorizador permite a HTTP API v2 responder preflights CORS sin 401.
 resource "aws_apigatewayv2_route" "api_v1" {
   count = local.create_api_lambda ? 1 : 0
 
   api_id               = aws_apigatewayv2_api.main.id
-  route_key            = "GET /api/v1/{proxy+}"
+  route_key            = "ANY /api/v1/{proxy+}"
   target               = "integrations/${aws_apigatewayv2_integration.api[0].id}"
   authorization_type   = "JWT"
   authorizer_id        = aws_apigatewayv2_authorizer.cognito.id
   authorization_scopes = ["openid"]
+}
+
+resource "aws_apigatewayv2_route" "api_v1_options" {
+  # checkov:skip=CKV_AWS_309:Preflight CORS OPTIONS (sin target); HTTP API v2 responde cabeceras CORS directamente sin invocar la Lambda (D13).
+  count = local.create_api_lambda ? 1 : 0
+
+  api_id             = aws_apigatewayv2_api.main.id
+  route_key          = "OPTIONS /api/v1/{proxy+}"
+  authorization_type = "NONE"
 }
 
 # Ruta pública /health sin acceso a BD (Requisitos 2.1, 6.2).
