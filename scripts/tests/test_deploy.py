@@ -456,11 +456,60 @@ def test_subprocess_runner_ejecuta_y_controla_timeout() -> None:
     assert ok.stdout.strip() == "hola"
 
     timeout_res = runner.run(
-        [sys.executable, "-c", "import time; time.sleep(2)"],
-        timeout_s=0.05,
+        [
+            sys.executable,
+            "-c",
+            "import sys, time; print('salida-previa', flush=True); "
+            "print('error-previo', file=sys.stderr, flush=True); time.sleep(2)",
+        ],
+        timeout_s=0.2,
     )
     assert timeout_res.returncode == 124
+    assert "salida-previa" in timeout_res.stdout
+    assert "error-previo" in timeout_res.stderr
     assert "timeout" in timeout_res.stderr
 
     with pytest.raises(ValueError, match="vacío"):
         runner.run([])
+
+
+@pytest.mark.req("fase-1a:7.5")
+def test_deploy_hace_rollback_a_d_prev_si_falla_fase_2() -> None:
+    world = FakeDeployWorld(initial_api_digest=D_PREV)
+
+    # Interceptamos el 2.º apply (fase_2) para que falle tras un cambio parcial.
+    orig_run = world.run
+
+    def fail_phase2(
+        command: Sequence[str],
+        *,
+        cwd: Path | None = None,
+        env: Mapping[str, str] | None = None,
+        timeout_s: float | None = None,
+    ) -> CommandResult:
+        if list(command[:2]) == ["terraform", "apply"] and len(world.apply_calls) == 1:
+            world.apply_calls.append((D_NEW, D_NEW))
+            world.events.append("tf_apply_phase2_failed")
+            return CommandResult(returncode=1, stdout="", stderr="partial apply error")
+        return orig_run(command, cwd=cwd, env=env, timeout_s=timeout_s)
+
+    world.run = fail_phase2  # type: ignore[method-assign]
+
+    def ok_bootstrap(cfg: BootstrapConfig, runner: Runner) -> BootstrapResult:
+        del cfg, runner
+        world.events.append("bootstrap")
+        return BootstrapResult(attempts=1, elapsed_ms=10)
+
+    with pytest.raises(DeployError) as exc_info:
+        run_deploy(
+            DeployConfig(new_digest=D_NEW),
+            runner=world,
+            bootstrap_fn=ok_bootstrap,
+            log=lambda _: None,
+        )
+
+    assert exc_info.value.step == "fase_2"
+    assert exc_info.value.rolled_back is True
+    assert exc_info.value.active_digest == D_PREV
+    assert world.active_api_digest == D_PREV
+    assert world.apply_calls == [(D_PREV, D_NEW), (D_NEW, D_NEW), (D_PREV, D_NEW)]

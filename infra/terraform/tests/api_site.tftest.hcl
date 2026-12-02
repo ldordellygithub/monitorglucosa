@@ -343,9 +343,12 @@ run "modulo_api_cumple_lambdas_jwt_iam_throttling_cors_y_boundary" {
       toset(aws_apigatewayv2_authorizer.cognito.identity_sources) == toset(["$request.header.Authorization"]) &&
       aws_apigatewayv2_authorizer.cognito.jwt_configuration[0].issuer == "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_AbCdEfGhI" &&
       toset(aws_apigatewayv2_authorizer.cognito.jwt_configuration[0].audience) == toset(["1111webclientid1111", "2222collectorclientid2222"]) &&
-      aws_apigatewayv2_route.api_v1[0].route_key == "GET /api/v1/{proxy+}" &&
+      aws_apigatewayv2_route.api_v1[0].route_key == "ANY /api/v1/{proxy+}" &&
       aws_apigatewayv2_route.api_v1[0].authorization_type == "JWT" &&
       toset(aws_apigatewayv2_route.api_v1[0].authorization_scopes) == toset(["openid"]) &&
+      aws_apigatewayv2_route.api_v1_options[0].route_key == "OPTIONS /api/v1/{proxy+}" &&
+      aws_apigatewayv2_route.api_v1_options[0].authorization_type == "NONE" &&
+      aws_apigatewayv2_route.api_v1_options[0].target == null &&
       aws_apigatewayv2_route.health[0].route_key == "GET /health" &&
       aws_apigatewayv2_route.health[0].authorization_type == "NONE" &&
       aws_apigatewayv2_route.health_ready[0].route_key == "GET /health/ready" &&
@@ -362,6 +365,7 @@ run "modulo_api_cumple_lambdas_jwt_iam_throttling_cors_y_boundary" {
       toset(aws_apigatewayv2_api.main.cors_configuration[0].allow_origins) == toset(["https://d111111abcdef8.cloudfront.net"]) &&
       toset(aws_apigatewayv2_api.main.cors_configuration[0].allow_methods) == toset(["GET"]) &&
       toset(aws_apigatewayv2_api.main.cors_configuration[0].allow_headers) == toset(["authorization", "content-type"]) &&
+      toset(aws_apigatewayv2_api.main.cors_configuration[0].expose_headers) == toset(["retry-after", "x-request-id"]) &&
       aws_apigatewayv2_api.main.cors_configuration[0].allow_credentials == false &&
       aws_apigatewayv2_api.main.cors_configuration[0].max_age == 3600 &&
       aws_apigatewayv2_stage.default.name == "$default" &&

@@ -38,6 +38,15 @@ class Runner(Protocol):
         ...
 
 
+def _decode_timeout_stream(data: str | bytes | None) -> str:
+    """Decodifica stdout/stderr de `TimeoutExpired` (Python los entrega en bytes)."""
+    if isinstance(data, str):
+        return data
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace")
+    return ""
+
+
 class SubprocessRunner:
     """Implementación real de `Runner` sobre `subprocess.run` sin shell."""
 
@@ -68,8 +77,8 @@ class SubprocessRunner:
                 timeout=timeout_s,
             )
         except subprocess.TimeoutExpired as exc:
-            stdout = exc.stdout if isinstance(exc.stdout, str) else ""
-            stderr = exc.stderr if isinstance(exc.stderr, str) else ""
+            stdout = _decode_timeout_stream(exc.stdout)
+            stderr = _decode_timeout_stream(exc.stderr)
             suffix = f"timeout tras {timeout_s}s"
             full_stderr = f"{stderr}\n{suffix}".strip() if stderr else suffix
             return CommandResult(returncode=124, stdout=stdout, stderr=full_stderr)

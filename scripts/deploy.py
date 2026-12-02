@@ -620,16 +620,47 @@ def run_deploy(
     )
 
     # 7. Fase 2: promover la API a D_new solo tras migración exitosa.
+    # Si falla de forma parcial tras actualizar Lambda, reconciliamos a D_prev.
     if d_prev is not None and d_prev != new_digest:
-        _terraform_apply(
-            active_runner,
-            terraform_dir=config.terraform_dir,
-            api_digest=new_digest,
-            migrator_digest=new_digest,
-            phase_label="fase_2",
-            redactor=redactor,
-            active_digest_on_failure=d_prev,
-        )
+        try:
+            _terraform_apply(
+                active_runner,
+                terraform_dir=config.terraform_dir,
+                api_digest=new_digest,
+                migrator_digest=new_digest,
+                phase_label="fase_2",
+                redactor=redactor,
+                active_digest_on_failure=d_prev,
+            )
+        except DeployError as exc:
+            redactor.log(
+                "[deploy:rollback] fase_2 fallida; reconciliando API de vuelta a D_prev"
+            )
+            try:
+                _terraform_apply(
+                    active_runner,
+                    terraform_dir=config.terraform_dir,
+                    api_digest=d_prev,
+                    migrator_digest=new_digest,
+                    phase_label="rollback",
+                    redactor=redactor,
+                    active_digest_on_failure=new_digest,
+                )
+            except DeployError as rollback_exc:
+                raise DeployError(
+                    f"Falló la fase 2 ({exc}) y también falló la vuelta atrás.",
+                    step="rollback",
+                    active_digest=new_digest,
+                    rolled_back=False,
+                ) from rollback_exc
+
+            redactor.log("[deploy:rollback] vuelta atrás a D_prev completada")
+            raise DeployError(
+                f"Falló la fase 2 ({exc}); API revertida a D_prev.",
+                step="fase_2",
+                active_digest=d_prev,
+                rolled_back=True,
+            ) from exc
 
     # 8. Prueba de humo post-despliegue + vuelta atrás automática a D_prev si falla.
     smoke_config = SmokeTestConfig(

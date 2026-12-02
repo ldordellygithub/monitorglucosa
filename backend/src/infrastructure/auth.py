@@ -146,7 +146,9 @@ class LocalJwksAuthenticator:
         if isinstance(token_client, str):
             client_match = token_client in self._client_ids
         elif isinstance(token_client, (list, tuple)):
-            client_match = any(c in self._client_ids for c in token_client)
+            client_match = all(isinstance(c, str) for c in token_client) and any(
+                c in self._client_ids for c in token_client
+            )
         else:
             client_match = False
 

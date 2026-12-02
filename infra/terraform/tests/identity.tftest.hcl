@@ -149,7 +149,8 @@ run "modulo_identity_cumple_essentials_totp_clientes_web_y_collector_y_usuario" 
       aws_cognito_user_pool_client.collector.refresh_token_rotation[0].retry_grace_period_seconds == 10 &&
       aws_cognito_user_pool_client.collector.prevent_user_existence_errors == "ENABLED" &&
       aws_cognito_user_pool_client.collector.enable_token_revocation == true &&
-      toset(aws_cognito_user_pool_client.collector.explicit_auth_flows) == toset(["ALLOW_REFRESH_TOKEN_AUTH"])
+      !contains(aws_cognito_user_pool_client.collector.explicit_auth_flows, "ALLOW_REFRESH_TOKEN_AUTH") &&
+      length(aws_cognito_user_pool_client.collector.explicit_auth_flows) == 0
     )
     error_message = "El cliente collector debe ser público, callback http://localhost, refresh 30 días, rotación ENABLED y retry_grace_period_seconds = 10."
   }
